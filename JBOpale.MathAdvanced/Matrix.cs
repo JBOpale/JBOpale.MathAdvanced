@@ -1133,13 +1133,13 @@ namespace JBOpale.MathAdvanced
         {
             Matrix[] buf = new Matrix[columnCount];
             for (int j = 1; j <= buf.Length; j++)
-                buf[j] = this.Column(j);
+                buf[j - 1] = this.Column(j);
             return buf;
         }
 
         /// <summary>
-        /// <para><b>[FR]</b> Décompose la matrice en ses vecteurs lignes.</para>
-        /// <para><b>[EN]</b> Splits the matrix into its row vectors.</para>
+        /// <para><b>[FR]</b> Décompose la matrice en ses lignes, chacune sous forme de vecteur colonne comme <see cref="Row"/>.</para>
+        /// <para><b>[EN]</b> Splits the matrix into its rows, each one as a column vector like <see cref="Row"/>.</para>
         /// </summary>
         /// <returns>
         /// <b>[FR]</b> Tableau de vecteurs lignes. /
@@ -1149,7 +1149,7 @@ namespace JBOpale.MathAdvanced
         {
             Matrix[] buf = new Matrix[rowCount];
             for (int i = 1; i <= buf.Length; i++)
-                buf[i] = this.Row(i);
+                buf[i - 1] = this.Row(i);
             return buf;
         }
 
@@ -1282,14 +1282,17 @@ namespace JBOpale.MathAdvanced
             int size = col.VectorDimension();
             if (size == 0) throw new InvalidOperationException("Column must be a vector of length > 0.");
             if (j <= 0) throw new ArgumentException("Column index must be positive.");
-            if (j > columnCount) this[size, j] = Complex.Zero;
-            else columnCount++;
-            if (size > rowCount) this[size, j] = Complex.Zero;
+            // Agrandit la matrice avant d'insérer : toutes les lignes gardent ainsi le même nombre d'éléments.
+            for (; rowCount < size; rowCount++) Values.Add(new ArrayList());
             j--;
-            for (int k = 0; k < size; k++)
-                ((ArrayList)Values[k]).Insert(j, col[k + 1]);
-            for (int k = size; k < rowCount; k++)
-                ((ArrayList)Values[k]).Insert(j, 0);
+            columnCount = System.Math.Max(columnCount, j);
+            for (int k = 0; k < rowCount; k++)
+            {
+                ArrayList row = (ArrayList)Values[k];
+                while (row.Count < columnCount) row.Add(Complex.Zero);
+                row.Insert(j, k < size ? col[k + 1] : Complex.Zero);
+            }
+            columnCount++;
         }
 
         /// <summary>
@@ -1784,22 +1787,35 @@ namespace JBOpale.MathAdvanced
         }
 
         /// <summary>
-        /// <para><b>[FR]</b> Décomposition QR par rotations de Givens.</para>
-        /// <para><b>[EN]</b> QR factorization using Givens rotations.</para>
+        /// <para><b>[FR]</b> Décomposition QR d'une matrice réelle m × n par rotations de Givens : A = QR, avec Q orthogonale m × m
+        /// et R trapézoïdale supérieure m × n. La matrice courante n'est pas modifiée.</para>
+        /// <para><b>[EN]</b> QR factorization of a real m × n matrix using Givens rotations: A = QR, with Q orthogonal m × m
+        /// and R upper trapezoidal m × n. The current matrix is not modified.</para>
         /// </summary>
+        /// <returns>
+        /// <b>[FR]</b> {Q, R, c, s}, où c et s sont les cosinus et sinus des rotations dans l'ordre d'application
+        /// (n − 1 rotations pour une matrice de Hessenberg n × n). /
+        /// <b>[EN]</b> {Q, R, c, s}, where c and s are the cosines and sines of the rotations in order of application
+        /// (n − 1 rotations for an n × n Hessenberg matrix).
+        /// </returns>
         public Matrix[] QRGivens()
         {
-            Matrix H = this.Clone();
-            int n = H.ColumnCount;
-            Matrix c = Zeros(n - 1, 1), s = Zeros(n - 1, 1);
-            Complex[] cs;
-            for (int k = 1; k <= n - 1; k++)
-            {
-                cs = ComputeGivensRotation(H[k, k], H[k + 1, k]);
-                c[k] = cs[0]; s[k] = cs[1];
-                this.ApplyGivensRow(c[k], s[k], 1, k + 1, k, k + 1);
-            }
-            return new Matrix[] { ComputeGivensProduct(c, s, n), H, c, s };
+            if (!this.IsReal()) throw new InvalidOperationException("Givens QR factorization is only possible for real matrices.");
+            int m = rowCount, n = columnCount;
+            Matrix R = this.Clone(), Q = Identity(m);
+            List<Complex> c = new List<Complex>(), s = new List<Complex>();
+            for (int k = 1; k <= System.Math.Min(m - 1, n); k++)
+                for (int i = m - 1; i >= k; i--)
+                {
+                    // Sous la sous-diagonale, un zéro n'a pas besoin de rotation.
+                    if (i > k && R[i + 1, k] == 0) continue;
+                    Complex[] cs = ComputeGivensRotation(R[i, k], R[i + 1, k]);
+                    c.Add(cs[0]); s.Add(cs[1]);
+                    R.ApplyGivensRow(cs[0], cs[1], i, i + 1, k, n);
+                    R[i + 1, k] = Complex.Zero; // nul par construction, sans résidu d'arrondi
+                    Q.ApplyGivensColumn(cs[0], cs[1], 1, m, i, i + 1);
+                }
+            return new Matrix[] { Q, R, new Matrix(c.ToArray()), new Matrix(s.ToArray()) };
         }
 
         /// <summary>
@@ -2188,7 +2204,7 @@ namespace JBOpale.MathAdvanced
         /// <para><b>[FR]</b> Vérifie si la matrice est une matrice de permutation (permutation de l'identité).</para>
         /// <para><b>[EN]</b> Checks whether the matrix is a permutation matrix (permutation of identity).</para>
         /// </summary>
-        public bool IsPermutation() { return !this.IsSquare() && this.IsBinaryMatrix() && this.IsInvolutory(); }
+        public bool IsPermutation() { return rowCount > 0 && this.IsBinaryMatrix() && this.IsOrthogonal(); }
 
         /// <summary>
         /// <para><b>[FR]</b> Vérifie si la matrice est diagonale.</para>
@@ -2611,26 +2627,6 @@ namespace JBOpale.MathAdvanced
                 v = v / v[1];
             }
             return new Matrix[] { v, new Matrix(beta) };
-        }
-
-        /// <summary>
-        /// <para><b>[FR]</b> Calcule le produit de rotations de Givens Q à partir des vecteurs c et s.</para>
-        /// <para><b>[EN]</b> Computes the Givens rotation product matrix Q from vectors c and s.</para>
-        /// </summary>
-        private Matrix ComputeGivensProduct(Matrix c, Matrix s, int n)
-        {
-            int n1 = n - 1, n2 = n - 2;
-            Matrix Q = Eye(n);
-            Q[n1, n1] = c[n1]; Q[n, n] = c[n1]; Q[n1, n] = s[n1]; Q[n, n1] = -s[n1];
-            for (int k = n2; k >= 1; k--)
-            {
-                int k1 = k + 1;
-                Q[k, k] = c[k]; Q[k1, k] = -s[k];
-                Matrix q = Q.Extract(k1, k1, k1, n);
-                Q.Insert(k, k1, s[k] * q);
-                Q.Insert(k1, k1, c[k] * q);
-            }
-            return Q;
         }
 
         /// <summary>
