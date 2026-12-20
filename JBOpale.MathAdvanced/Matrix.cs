@@ -331,7 +331,7 @@ namespace JBOpale.MathAdvanced
         /// <param name="j"><b>[FR]</b> Second indice. / <b>[EN]</b> Second index.</param>
         public static Complex KroneckerDelta(int i, int j)
         {
-            return new Complex(System.Math.Min(System.Math.Abs(i - j), 1));
+            return i == j ? Complex.One : Complex.Zero;
         }
 
         /// <summary>
@@ -802,7 +802,8 @@ namespace JBOpale.MathAdvanced
                     for (int j = 1; j <= n; j++)
                     {
                         buf = D[i, k].Re + D[k, j].Re;
-                        if (buf < D[i, j].Re) { D[i, j].Re = buf; P[i, j].Re = k; }
+                        // Nouvel élément : Clone partage ses éléments avec la matrice d'entrée, à ne pas modifier.
+                        if (buf < D[i, j].Re) { D[i, j] = new Complex(buf); P[i, j].Re = k; }
                     }
             return new Matrix[] { D, P };
         }
@@ -829,19 +830,30 @@ namespace JBOpale.MathAdvanced
         /// <b>[FR]</b> Liste ordonnée des indices de sommets sur le chemin. /
         /// <b>[EN]</b> Ordered list of vertex indices along the path.
         /// </returns>
+        /// <exception cref="ArgumentException">
+        /// <b>[FR]</b> Matrice non carrée, non réelle ou contenant un cycle (poids négatifs). /
+        /// <b>[EN]</b> Matrix not square, not real, or containing a cycle (negative weights).
+        /// </exception>
         public static ArrayList GetFloydPath(Matrix predecessorMatrix, int source, int target)
         {
             if (!predecessorMatrix.IsSquare()) throw new ArgumentException("Path matrix must be square.");
             if (!predecessorMatrix.IsReal()) throw new ArgumentException("Path matrix must be real.");
             ArrayList path = new ArrayList();
             path.Add(source);
-            while (predecessorMatrix[source, target] != 0)
-            {
-                source = Convert.ToInt32(predecessorMatrix[source, target]);
-                path.Add(source);
-            }
+            AddIntermediateVertices(predecessorMatrix, source, target, path, 0);
             path.Add(target);
             return path;
+        }
+
+        // P[u,v] est un sommet intermédiaire quelconque du chemin : il faut développer les deux moitiés.
+        private static void AddIntermediateVertices(Matrix predecessorMatrix, int source, int target, ArrayList path, int depth)
+        {
+            int middle = Convert.ToInt32(predecessorMatrix[source, target].Re);
+            if (middle == 0) return;
+            if (depth > predecessorMatrix.RowCount) throw new ArgumentException("Path matrix contains a cycle.");
+            AddIntermediateVertices(predecessorMatrix, source, middle, path, depth + 1);
+            path.Add(middle);
+            AddIntermediateVertices(predecessorMatrix, middle, target, path, depth + 1);
         }
 
         /// <summary>
@@ -878,7 +890,7 @@ namespace JBOpale.MathAdvanced
             {
                 A[i] = new ArrayList();
                 for (int j = 1; j <= n; j++)
-                    if (adjacenceMatrix[i, j].Re != 0 && adjacenceMatrix[i, j].Im != double.PositiveInfinity)
+                    if (adjacenceMatrix[i, j].Re != 0 && !double.IsPositiveInfinity(adjacenceMatrix[i, j].Re))
                         A[i].Add(j);
             }
             int v, w;
@@ -1851,11 +1863,15 @@ namespace JBOpale.MathAdvanced
             Complex buf = Complex.Zero;
             int minRow = this.GetMinRow(), minColumn = this.GetMinColumn();
             if (this.AbsoluteRowSum(minRow) < this.AbsoluteColumnSum(minColumn))
+            {
                 for (int j = 1; j <= columnCount; j++)
                     if (this[minRow, j] != 0) buf += this[minRow, j] * this.Minor(minRow, j).Permanent();
-                    else
-                        for (int i = 1; i <= rowCount; i++)
-                            if (this[i, minColumn] != 0) buf += this[i, minColumn] * this.Minor(i, minColumn).Permanent();
+            }
+            else
+            {
+                for (int i = 1; i <= rowCount; i++)
+                    if (this[i, minColumn] != 0) buf += this[i, minColumn] * this.Minor(i, minColumn).Permanent();
+            }
             return buf;
         }
 
@@ -2318,7 +2334,16 @@ namespace JBOpale.MathAdvanced
         }
 
         /// <inheritdoc/>
-        public override bool Equals(object? obj) { return obj?.ToString() == this.ToString(); }
+        public override bool Equals(object? obj)
+        {
+            Matrix? other = obj as Matrix;
+            if (other is null || rowCount != other.rowCount || columnCount != other.columnCount) return false;
+            for (int i = 1; i <= rowCount; i++)
+                for (int j = 1; j <= columnCount; j++)
+                    // double.Equals : deux NaN sont égaux, comme l'exige le contrat de Equals.
+                    if (!this[i, j].Re.Equals(other[i, j].Re) || !this[i, j].Im.Equals(other[i, j].Im)) return false;
+            return true;
+        }
 
         /// <inheritdoc/>
         public override int GetHashCode() { return -1; }
@@ -2329,6 +2354,9 @@ namespace JBOpale.MathAdvanced
         /// </summary>
         public static bool operator ==(Matrix A, Matrix B)
         {
+            // ReferenceEquals : évite la récursion de « == null » et une NullReferenceException.
+            if (ReferenceEquals(A, B)) return true;
+            if (ReferenceEquals(A, null) || ReferenceEquals(B, null)) return false;
             if (A.RowCount != B.RowCount || A.ColumnCount != B.ColumnCount) return false;
             for (int i = 1; i <= A.RowCount; i++)
                 for (int j = 1; j <= A.ColumnCount; j++)
@@ -2349,10 +2377,11 @@ namespace JBOpale.MathAdvanced
         public static Matrix operator +(Matrix A, Matrix B)
         {
             if (A.RowCount != B.RowCount || A.ColumnCount != B.ColumnCount) throw new ArgumentException("Matrices must have the same dimension.");
+            Matrix C = new Matrix(A.RowCount, A.ColumnCount);
             for (int i = 1; i <= A.RowCount; i++)
                 for (int j = 1; j <= A.ColumnCount; j++)
-                    A[i, j] += B[i, j];
-            return A;
+                    C[i, j] = A[i, j] + B[i, j];
+            return C;
         }
 
         /// <summary>
@@ -2362,10 +2391,11 @@ namespace JBOpale.MathAdvanced
         public static Matrix operator -(Matrix A, Matrix B)
         {
             if (A.RowCount != B.RowCount || A.ColumnCount != B.ColumnCount) throw new ArgumentException("Matrices must have the same dimension.");
+            Matrix C = new Matrix(A.RowCount, A.ColumnCount);
             for (int i = 1; i <= A.RowCount; i++)
                 for (int j = 1; j <= A.ColumnCount; j++)
-                    A[i, j] -= B[i, j];
-            return A;
+                    C[i, j] = A[i, j] - B[i, j];
+            return C;
         }
 
         /// <summary>
@@ -2374,10 +2404,11 @@ namespace JBOpale.MathAdvanced
         /// </summary>
         public static Matrix operator -(Matrix A)
         {
+            Matrix C = new Matrix(A.RowCount, A.ColumnCount);
             for (int i = 1; i <= A.RowCount; i++)
                 for (int j = 1; j <= A.ColumnCount; j++)
-                    A[i, j] = -A[i, j];
-            return A;
+                    C[i, j] = -A[i, j];
+            return C;
         }
 
         /// <summary>

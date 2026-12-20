@@ -217,8 +217,8 @@ namespace JBOpale.MathAdvanced
         }
 
         /// <summary>
-        /// <para><b>[FR]</b> Retourne un code de hachage basé sur le produit des coordonnées X, Y et Z.</para>
-        /// <para><b>[EN]</b> Returns a hash code based on the product of the X, Y and Z coordinates.</para>
+        /// <para><b>[FR]</b> Retourne un code de hachage basé sur les coordonnées arrondies à 3 décimales, comme l'égalité.</para>
+        /// <para><b>[EN]</b> Returns a hash code based on the coordinates rounded to 3 decimal places, like equality.</para>
         /// </summary>
         /// <returns>
         /// <b>[FR]</b> Code de hachage entier. /
@@ -226,7 +226,19 @@ namespace JBOpale.MathAdvanced
         /// </returns>
         public override int GetHashCode()
         {
-            return (int)(X * Y * Z);
+            unchecked
+            {
+                int hash = 17;
+                hash = hash * 31 + RoundedHash(X);
+                hash = hash * 31 + RoundedHash(Y);
+                return hash * 31 + RoundedHash(Z);
+            }
+        }
+
+        // « + 0.0 » ramène -0 à 0 : les deux sont égaux mais ont des codes différents en .NET Framework.
+        private static int RoundedHash(double value)
+        {
+            return (System.Math.Round(value, 3) + 0.0).GetHashCode();
         }
 
         #endregion
