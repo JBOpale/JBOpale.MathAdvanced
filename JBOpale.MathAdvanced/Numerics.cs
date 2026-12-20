@@ -33,12 +33,16 @@ namespace JBOpale.MathAdvanced
         }
 
         /// <summary>
-        /// <para><b>[FR]</b> Compare deux réels avec une tolérance relative et absolue (<paramref name="epsilon"/>).</para>
-        /// <para><b>[EN]</b> Compares two doubles with a relative and absolute tolerance (<paramref name="epsilon"/>).</para>
+        /// <para><b>[FR]</b> Compare deux réels avec une tolérance relative et absolue (<paramref name="epsilon"/>).
+        /// Un infini n'est égal qu'à lui-même.</para>
+        /// <para><b>[EN]</b> Compares two doubles with a relative and absolute tolerance (<paramref name="epsilon"/>).
+        /// An infinity is only equal to itself.</para>
         /// </summary>
         public static bool AlmostEqual(double a, double b, double epsilon = 1e-9)
         {
             if (a == b) return true;
+            // Sans ce test, l'échelle infinie rendrait un infini « égal » à toute valeur.
+            if (double.IsInfinity(a) || double.IsInfinity(b)) return false;
             double diff = System.Math.Abs(a - b);
             double scale = System.Math.Max(1.0, System.Math.Max(System.Math.Abs(a), System.Math.Abs(b)));
             return diff <= epsilon * scale;
