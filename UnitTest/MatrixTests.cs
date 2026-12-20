@@ -173,6 +173,196 @@ namespace UnitTest
         }
 
         [TestMethod]
+        public void VecteursColonnesEtLignes()
+        {
+            Matrix a = M(new double[,] { { 1, 2, 3 }, { 4, 5, 6 } });
+
+            Matrix[] colonnes = a.ToColumnVectors();
+            Assert.AreEqual(3, colonnes.Length);
+            Assert.IsTrue(colonnes[0] == new Matrix(new double[] { 1, 4 }));
+            Assert.IsTrue(colonnes[2] == new Matrix(new double[] { 3, 6 }));
+
+            Matrix[] lignes = a.ToRowVectors();
+            Assert.AreEqual(2, lignes.Length);
+            Assert.IsTrue(lignes[0] == new Matrix(new double[] { 1, 2, 3 }));
+            Assert.IsTrue(lignes[1] == new Matrix(new double[] { 4, 5, 6 }));
+        }
+
+        [TestMethod]
+        public void IsPermutation()
+        {
+            Assert.IsTrue(Matrix.Identity(3).IsPermutation());
+            Assert.IsTrue(M(new double[,] { { 0, 1 }, { 1, 0 } }).IsPermutation());
+            // Cycle de longueur 3 : une permutation n'est pas toujours involutoire.
+            Matrix cycle = M(new double[,] { { 0, 1, 0 }, { 0, 0, 1 }, { 1, 0, 0 } });
+            Assert.IsTrue(cycle.IsPermutation());
+            Assert.IsTrue(cycle.Permanent() == 1.0);
+
+            Assert.IsFalse(M(new double[,] { { 1, 0 }, { 1, 0 } }).IsPermutation());
+            Assert.IsFalse(M(new double[,] { { 1, 1 }, { 0, 1 } }).IsPermutation());
+            Assert.IsFalse(M(new double[,] { { -1, 0 }, { 0, 1 } }).IsPermutation());
+            Assert.IsFalse(M(new double[,] { { 1, 0, 0 }, { 0, 1, 0 } }).IsPermutation());
+            Assert.IsFalse(new Matrix().IsPermutation());
+        }
+
+        [TestMethod]
+        public void InsertColumn_ToutesLesPositions()
+        {
+            VerifieInsertion(new double[] { 8, 9 }, 1, new double[,] { { 8, 1, 2 }, { 9, 3, 4 } });
+            VerifieInsertion(new double[] { 8, 9 }, 2, new double[,] { { 1, 8, 2 }, { 3, 9, 4 } });
+            VerifieInsertion(new double[] { 8, 9 }, 3, new double[,] { { 1, 2, 8 }, { 3, 4, 9 } });
+            VerifieInsertion(new double[] { 8, 9 }, 5, new double[,] { { 1, 2, 0, 0, 8 }, { 3, 4, 0, 0, 9 } });
+        }
+
+        [TestMethod]
+        public void InsertColumn_VecteurPlusCourtOuPlusLong()
+        {
+            VerifieInsertion(new double[] { 8 }, 2, new double[,] { { 1, 8, 2 }, { 3, 0, 4 } });
+            VerifieInsertion(new double[] { 7, 8, 9 }, 2, new double[,] { { 1, 7, 2 }, { 3, 8, 4 }, { 0, 9, 0 } });
+            VerifieInsertion(new double[] { 7, 8, 9 }, 4, new double[,] { { 1, 2, 0, 7 }, { 3, 4, 0, 8 }, { 0, 0, 0, 9 } });
+
+            Matrix vide = new Matrix();
+            vide.InsertColumn(new Matrix(new double[] { 1, 2 }), 1);
+            Assert.IsTrue(vide == new Matrix(new double[] { 1, 2 }));
+        }
+
+        private static void VerifieInsertion(double[] colonne, int j, double[,] attendu)
+        {
+            Matrix a = M(new double[,] { { 1, 2 }, { 3, 4 } });
+            a.InsertColumn(new Matrix(colonne), j);
+            Assert.IsTrue(a == M(attendu), a.ToString());
+            // Deux retournements révèlent un élément en trop, caché au bout d'une ligne.
+            a.HorizontalFlip();
+            Assert.IsTrue(a[1, a.ColumnCount] == 1.0 || a[1, a.ColumnCount] == colonne[0], a.ToString());
+            a.HorizontalFlip();
+            a[1, a.ColumnCount + 1] = new Complex(5);
+            Assert.IsTrue(a[1, a.ColumnCount] == 5.0);
+        }
+
+        [TestMethod]
+        public void InsertColumn_RefuseLesArgumentsInvalides()
+        {
+            Matrix a = new Matrix(2);
+            Assert.ThrowsException<InvalidOperationException>(() => a.InsertColumn(new Matrix(2), 1));
+            Assert.ThrowsException<ArgumentException>(() => a.InsertColumn(new Matrix(2, 1), 0));
+        }
+
+        [TestMethod]
+        public void HorizontalStack_PuisRetournement()
+        {
+            Matrix c = Matrix.HorizontalStack(M(new double[,] { { 1, 2 }, { 3, 4 } }), M(new double[,] { { 5 }, { 6 } }));
+            Assert.IsTrue(c == M(new double[,] { { 1, 2, 5 }, { 3, 4, 6 } }));
+            c.HorizontalFlip();
+            Assert.IsTrue(c == M(new double[,] { { 5, 2, 1 }, { 6, 4, 3 } }));
+        }
+
+        [TestMethod]
+        public void InsertRow_ToutesLesPositionsEtTailles()
+        {
+            VerifieInsertionLigne(new double[] { 8, 9 }, 1, new double[,] { { 8, 9 }, { 1, 2 }, { 3, 4 } });
+            VerifieInsertionLigne(new double[] { 8, 9 }, 2, new double[,] { { 1, 2 }, { 8, 9 }, { 3, 4 } });
+            VerifieInsertionLigne(new double[] { 8, 9 }, 3, new double[,] { { 1, 2 }, { 3, 4 }, { 8, 9 } });
+            VerifieInsertionLigne(new double[] { 8, 9 }, 4, new double[,] { { 1, 2 }, { 3, 4 }, { 0, 0 }, { 8, 9 } });
+            VerifieInsertionLigne(new double[] { 8 }, 2, new double[,] { { 1, 2 }, { 8, 0 }, { 3, 4 } });
+            VerifieInsertionLigne(new double[] { 7, 8, 9 }, 2, new double[,] { { 1, 2, 0 }, { 7, 8, 9 }, { 3, 4, 0 } });
+            VerifieInsertionLigne(new double[] { 7, 8, 9 }, 3, new double[,] { { 1, 2, 0 }, { 3, 4, 0 }, { 7, 8, 9 } });
+
+            Matrix a = new Matrix(2);
+            Assert.ThrowsException<InvalidOperationException>(() => a.InsertRow(new Matrix(2), 1));
+            Assert.ThrowsException<ArgumentException>(() => a.InsertRow(new Matrix(2, 1), 0));
+        }
+
+        private static void VerifieInsertionLigne(double[] ligne, int i, double[,] attendu)
+        {
+            Matrix a = M(new double[,] { { 1, 2 }, { 3, 4 } });
+            a.InsertRow(new Matrix(ligne), i);
+            Assert.IsTrue(a == M(attendu), a.ToString());
+            // Le retournement révèle une ligne en trop, cachée à la fin.
+            a.VerticalFlip();
+            int n = attendu.GetLength(0);
+            for (int l = 1; l <= n; l++)
+                for (int j = 1; j <= attendu.GetLength(1); j++)
+                    Assert.IsTrue(a[l, j] == attendu[n - l, j - 1], a.ToString());
+        }
+
+        [TestMethod]
+        public void VerticalStack()
+        {
+            Matrix a = M(new double[,] { { 1, 2 }, { 3, 4 } });
+            Matrix b = M(new double[,] { { 5, 6 } });
+
+            Matrix c = Matrix.VerticalStack(a, b);
+            Assert.IsTrue(c == M(new double[,] { { 1, 2 }, { 3, 4 }, { 5, 6 } }));
+            c[1, 1] = new Complex(9);
+            Assert.IsTrue(a == M(new double[,] { { 1, 2 }, { 3, 4 } }), "la matrice du dessus ne doit pas changer");
+
+            Assert.IsTrue(Matrix.VerticalStack(new[] { b, a, b }) == M(new double[,] { { 5, 6 }, { 1, 2 }, { 3, 4 }, { 5, 6 } }));
+            Assert.IsTrue(Matrix.VerticalStack(b, M(new double[,] { { 7, 8, 9 } })) == M(new double[,] { { 5, 6, 0 }, { 7, 8, 9 } }));
+        }
+
+        [TestMethod]
+        public void HessenbergHouseholder_AvecUneSousColonneNulle()
+        {
+            Matrix diagonale = Matrix.Diag(new Matrix(new double[] { 3, 2, 1 }));
+            Matrix[] hq = diagonale.HessenbergHouseholder();
+            Assert.IsTrue(hq[0] == diagonale);
+            Assert.IsTrue(hq[1] == Matrix.Identity(3));
+            AssertProche(diagonale, diagonale.QRIterationHessenberg(10));
+
+            // Première sous-colonne nulle, deuxième à réduire.
+            Matrix a = M(new double[,] { { 1, 2, 3, 4 }, { 0, 5, 6, 7 }, { 0, 8, 9, 1 }, { 0, 2, 3, 4 } });
+            hq = a.HessenbergHouseholder();
+            AssertProche(a, hq[1] * hq[0] * hq[1].Transpose());
+            AssertProche(Matrix.Identity(4), hq[1] * hq[1].Transpose());
+            Assert.AreEqual(0.0, Complex.Abs(hq[0][4, 2]), 1e-12);
+        }
+
+        [TestMethod]
+        public void QRGivens_DecomposeSansModifierLaMatrice()
+        {
+            VerifieQRGivens(new double[,] { { 4, 1, 2 }, { 3, 5, 6 }, { 0, 7, 8 } }, 2);     // Hessenberg : n - 1 rotations
+            VerifieQRGivens(new double[,] { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 10 } }, 3);    // pleine
+            VerifieQRGivens(new double[,] { { 1, 2 }, { 3, 4 }, { 5, 6 }, { 7, 9 } }, 5);    // plus haute que large
+            VerifieQRGivens(new double[,] { { 1, 2, 3 }, { 4, 5, 6 } }, 1);                  // plus large que haute
+            VerifieQRGivens(new double[,] { { 2, 1 }, { 0, 3 } }, 1);                        // déjà triangulaire
+            VerifieQRGivens(new double[,] { { 0, 1 }, { 0, 3 } }, 1);                        // colonne nulle
+            VerifieQRGivens(new double[,] { { 5 } }, 0);
+        }
+
+        private static void VerifieQRGivens(double[,] valeurs, int rotations)
+        {
+            Matrix a = M(valeurs);
+            Matrix[] qr = a.QRGivens();
+
+            Assert.IsTrue(a == M(valeurs), "la matrice ne doit pas changer");
+            AssertProche(a, qr[0] * qr[1]);
+            AssertProche(Matrix.Identity(a.RowCount), qr[0] * qr[0].Transpose());
+            Assert.IsTrue(qr[1].IsUpperTrapezoid());
+            Assert.AreEqual(rotations, qr[2].RowCount);
+            Assert.AreEqual(rotations, qr[3].RowCount);
+            for (int k = 1; k <= rotations; k++)
+                Assert.AreEqual(1.0, (qr[2][k] * qr[2][k] + qr[3][k] * qr[3][k]).Re, 1e-12);
+        }
+
+        [TestMethod]
+        public void QRGivens_RefuseUneMatriceComplexe()
+        {
+            Assert.ThrowsException<InvalidOperationException>(() => new Matrix(new Complex(1, 2)).QRGivens());
+        }
+
+        [TestMethod]
+        public void QRIterationHessenberg_DonneLesValeursPropres()
+        {
+            // Valeurs propres : 2 + √2, 2 et 2 - √2.
+            Matrix a = M(new double[,] { { 2, 1, 0 }, { 1, 2, 1 }, { 0, 1, 2 } });
+            Matrix t = a.QRIterationHessenberg(100);
+
+            Assert.AreEqual(2 + System.Math.Sqrt(2), t[1, 1].Re, 1e-9);
+            Assert.AreEqual(2.0, t[2, 2].Re, 1e-9);
+            Assert.AreEqual(2 - System.Math.Sqrt(2), t[3, 3].Re, 1e-9);
+        }
+
+        [TestMethod]
         public void SegmentSegment_MemeResultatQuelleQueSoitLOrientation()
         {
             Point o = new Point(0, 0, 0), x = new Point(2, 0, 0);
