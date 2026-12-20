@@ -205,6 +205,8 @@ namespace JBOpale.MathAdvanced
         /// dans le plan XY, en utilisant le produit vectoriel des directions pour détecter la collision.</para>
         /// <para><b>[EN]</b> Computes the intersection point between two segments [AB] and [CD]
         /// in the XY plane, using the cross product of their directions to detect collision.</para>
+        /// <para><b>[FR]</b> Un contact à une extrémité compte comme une intersection, quelle que soit l'orientation des segments.</para>
+        /// <para><b>[EN]</b> Touching at an endpoint counts as an intersection, whatever the segment orientation.</para>
         /// </summary>
         /// <param name="segmentAStart">
         /// <b>[FR]</b> Première extrémité du segment AB. /
@@ -252,17 +254,21 @@ namespace JBOpale.MathAdvanced
             // Collinear vectors: no unique intersection
             if (crossProduct == 0) return 0;
 
-            bool isDenominatorPositive = crossProduct > 0;
-
             double[] ca = new double[2] { ax - cx, ay - cy };
             double sNumerator = ab[0] * ca[1] - ca[0] * ab[1];
-            if ((sNumerator < 0) == isDenominatorPositive) return 0;
-
             double tNumerator = cd[0] * ca[1] - ca[0] * cd[1];
-            if ((tNumerator < 0) == isDenominatorPositive) return 0;
 
-            if (((sNumerator > crossProduct) == isDenominatorPositive) ||
-                ((tNumerator > crossProduct) == isDenominatorPositive)) return 0;
+            // Dénominateur ramené à une valeur positive : les bornes restent incluses dans les deux orientations.
+            // Denominator made positive: bounds stay inclusive in both orientations.
+            if (crossProduct < 0)
+            {
+                crossProduct = -crossProduct;
+                sNumerator = -sNumerator;
+                tNumerator = -tNumerator;
+            }
+
+            if (sNumerator < 0 || tNumerator < 0 ||
+                sNumerator > crossProduct || tNumerator > crossProduct) return 0;
 
             double t = tNumerator / crossProduct;
 

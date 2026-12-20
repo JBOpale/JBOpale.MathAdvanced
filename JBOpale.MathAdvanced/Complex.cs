@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Jérôme FRANCOIS / JB-Opale — voir LICENSE / see LICENSE
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 #pragma warning disable CS8765
@@ -114,21 +115,44 @@ namespace JBOpale.MathAdvanced
 
         /// <summary>
         /// <para><b>[FR]</b> Initialise un nombre complexe à partir d'une chaîne de caractères
-        /// de la forme "a+bi".</para>
-        /// <para><b>[EN]</b> Initializes a complex number from a string of the form "a+bi".</para>
+        /// de la forme "a+bi", "a" ou "bi". Le séparateur décimal est le point ; les espaces sont admis autour du signe.</para>
+        /// <para><b>[EN]</b> Initializes a complex number from a string of the form "a+bi", "a" or "bi".
+        /// The decimal separator is the point; spaces are allowed around the sign.</para>
         /// </summary>
         /// <param name="s">
         /// <b>[FR]</b> Représentation textuelle du nombre complexe. /
         /// <b>[EN]</b> String representation of the complex number.
         /// </param>
-        /// <exception cref="NotImplementedException">
-        /// <b>[FR]</b> Non implémenté. /
-        /// <b>[EN]</b> Not yet implemented.
+        /// <exception cref="ArgumentNullException">
+        /// <b>[FR]</b> La chaîne est <c>null</c>. /
+        /// <b>[EN]</b> The string is <c>null</c>.
+        /// </exception>
+        /// <exception cref="FormatException">
+        /// <b>[FR]</b> La chaîne n'est pas un nombre complexe. /
+        /// <b>[EN]</b> The string is not a complex number.
         /// </exception>
         public Complex(string s)
         {
-            throw new NotImplementedException();
+            if (s == null) throw new ArgumentNullException(nameof(s));
+            Match m = ParsedForm.Match(s);
+            if (!m.Success) throw new FormatException("Format attendu : \"a+bi\". / Expected format: \"a+bi\".");
+            Re = m.Groups["re"].Success ? double.Parse(m.Groups["re"].Value, CultureInfo.InvariantCulture) : 0;
+            if (m.Groups["i"].Success)
+            {
+                // « i » seul vaut 1i.
+                double magnitude = m.Groups["im"].Success ? double.Parse(m.Groups["im"].Value, CultureInfo.InvariantCulture) : 1;
+                Im = m.Groups["sign"].Value == "-" ? -magnitude : magnitude;
+            }
         }
+
+        private const string ParsedNumber = "(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][-+]?[0-9]+)?";
+
+        // Soit une partie réelle suivie ou non d'une partie imaginaire signée, soit une partie imaginaire seule.
+        private static readonly Regex ParsedForm = new Regex(
+            "^\\s*(?:(?<re>[-+]?" + ParsedNumber + ")(?:\\s*(?<sign>[-+])\\s*(?<im>" + ParsedNumber + ")?(?<i>i))?"
+            + "|(?<sign>[-+]?)\\s*(?<im>" + ParsedNumber + ")?(?<i>i))\\s*$",
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// <para><b>[FR]</b> Teste la correspondance d'une chaîne avec le format complexe "a+bi"
