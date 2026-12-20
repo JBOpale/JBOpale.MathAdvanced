@@ -878,7 +878,7 @@ namespace JBOpale.MathAdvanced
             {
                 A[i] = new ArrayList();
                 for (int j = 1; j <= n; j++)
-                    if (adjacenceMatrix[i, j].Re != 0 && adjacenceMatrix[i, j].Im != double.PositiveInfinity)
+                    if (adjacenceMatrix[i, j].Re != 0 && !double.IsPositiveInfinity(adjacenceMatrix[i, j].Re))
                         A[i].Add(j);
             }
             int v, w;

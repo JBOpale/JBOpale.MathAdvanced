@@ -144,13 +144,22 @@ namespace JBOpale.MathAdvanced
         /// <b>[FR]</b> Résultat de la correspondance regex. /
         /// <b>[EN]</b> Regex match result.
         /// </returns>
+        /// <exception cref="RegexMatchTimeoutException">
+        /// <b>[FR]</b> L'analyse dépasse une seconde. /
+        /// <b>[EN]</b> Matching takes longer than one second.
+        /// </exception>
         public static Match Test(string s)
         {
-            string dp = "([0-9]+[.]?[0-9]*|[.][0-9]+)";
-            string dm = "[-]?" + dp;
-            Regex r = new Regex("^(?<RePart>(" + dm + ")[-+](?<ImPart>(" + dp + "))[i])$");
-            return r.Match(s);
+            return AlgebraicForm.Match(s);
         }
+
+        // Le point est obligatoire avant les décimales : « [0-9]+[.]?[0-9]* » était quadratique sur une longue suite de chiffres.
+        private const string UnsignedNumber = "([0-9]+(?:[.][0-9]*)?|[.][0-9]+)";
+
+        private static readonly Regex AlgebraicForm = new Regex(
+            "^(?<RePart>([-]?" + UnsignedNumber + ")[-+](?<ImPart>(" + UnsignedNumber + "))[i])$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
 
         #endregion
 
@@ -659,7 +668,8 @@ namespace JBOpale.MathAdvanced
             string reval = this.Re.ToString(format);
 
             string sign;
-            if (imval.StartsWith("-"))
+            // imval est une valeur absolue : le signe vient de Im, sauf si la partie imaginaire s'arrondit à zéro.
+            if (this.Im < 0 && imval.IndexOfAny(NonZeroDigits) >= 0)
                 sign = reval == "0" ? "-" : " - ";
             else if (imval != "0" && reval != "0")
                 sign = " + ";
@@ -671,6 +681,8 @@ namespace JBOpale.MathAdvanced
 
             return re + sign + im;
         }
+
+        private static readonly char[] NonZeroDigits = "123456789".ToCharArray();
 
         /// <inheritdoc/>
         public override bool Equals(object obj)

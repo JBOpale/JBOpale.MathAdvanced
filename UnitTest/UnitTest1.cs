@@ -9,9 +9,13 @@ namespace UnitTest
         [TestMethod]
         public void SurchageOperateur()
         {
-            double[] pts = new double[] { 0, 0, 0 };
+            double[] pts = new double[] { 1.5, -2, 3 };
 
             JBOpale.MathAdvanced.Point p = pts;
+
+            Assert.AreEqual(1.5, p.X);
+            Assert.AreEqual(-2.0, p.Y);
+            Assert.AreEqual(3.0, p.Z);
         }
 
         [TestMethod]
