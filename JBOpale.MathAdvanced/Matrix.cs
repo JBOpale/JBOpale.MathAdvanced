@@ -477,9 +477,7 @@ namespace JBOpale.MathAdvanced
         /// <param name="B"><b>[FR]</b> Matrice du dessous. / <b>[EN]</b> Bottom matrix.</param>
         public static Matrix VerticalStack(Matrix A, Matrix B)
         {
-            Matrix C = A.Row(1);
-            for (int i = 2; i <= A.RowCount; i++)
-                C.InsertRow(A.Row(i), i);
+            Matrix C = A.Clone();
             for (int i = 1; i <= B.RowCount; i++)
                 C.InsertRow(B.Row(i), C.RowCount + 1);
             return C;
@@ -1252,14 +1250,16 @@ namespace JBOpale.MathAdvanced
             int size = row.VectorDimension();
             if (size == 0) throw new InvalidOperationException("Row must be a vector of length > 0.");
             if (i <= 0) throw new ArgumentException("Row index must be positive.");
-            if (i > rowCount) this[i, size] = Complex.Zero;
-            else if (size > columnCount) { this[i, size] = Complex.Zero; rowCount++; }
-            else rowCount++;
-            Values.Insert(--i, new ArrayList(size));
-            for (int k = 1; k <= size; k++)
-                ((ArrayList)Values[i]).Add(row[k]);
-            for (int k = size; k < columnCount; k++)
-                ((ArrayList)Values[i]).Add(Complex.Zero);
+            ArrayList newRow = new ArrayList(size);
+            for (int k = 1; k <= size; k++) newRow.Add(row[k]);
+            // Agrandit la matrice avant d'insérer : Values garde ainsi exactement rowCount lignes.
+            i--;
+            for (; rowCount < i; rowCount++) Values.Add(new ArrayList());
+            Values.Insert(i, newRow);
+            rowCount++;
+            columnCount = System.Math.Max(columnCount, size);
+            foreach (ArrayList line in Values)
+                while (line.Count < columnCount) line.Add(Complex.Zero);
         }
 
         /// <summary>
@@ -2612,7 +2612,10 @@ namespace JBOpale.MathAdvanced
         {
             int n = x.VectorDimension();
             if (n == 0) throw new InvalidOperationException("Expected a vector as argument.");
-            Matrix y = x / x.Norm();
+            double norm = x.Norm();
+            // Vecteur nul : rien à annuler, la réflexion est l'identité (β = 0).
+            if (norm == 0) return new Matrix[] { CanonicalBasisVector(n, 1), new Matrix(0.0) };
+            Matrix y = x / norm;
             Matrix buf = y.Extract(2, n, 1, 1);
             Complex s = Dot(buf, buf);
             Matrix v = Zeros(n, 1);

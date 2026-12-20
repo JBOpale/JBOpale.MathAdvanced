@@ -22,6 +22,9 @@ relire cette liste avant de mettre à jour.
 - `IsPermutation` reconnaît les matrices de permutation (il renvoyait toujours `false` pour une matrice carrée).
 - `InsertColumn` accepte une colonne plus longue ou plus courte que la matrice, et n'ajoute plus d'élément caché
   en bout de ligne. `HorizontalStack` suivi de `HorizontalFlip` donne donc le bon résultat.
+- `InsertRow` n'ajoute plus de ligne cachée à la fin : `VerticalFlip` donne ensuite le bon résultat.
+- `VerticalStack` empile bien les lignes des deux matrices.
+- `HessenbergHouseholder` ne renvoie plus de `NaN` quand une sous-colonne est nulle (matrice diagonale, par exemple).
 - `QRGivens` renvoie un Q et un R exacts pour toute matrice réelle, sans modifier la matrice de départ, et refuse une
   matrice complexe. `QRIterationHessenberg` converge donc vers les valeurs propres.
 
