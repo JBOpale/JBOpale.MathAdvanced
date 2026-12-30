@@ -10,7 +10,8 @@ on:
 jobs:
   test:
     name: JBOpale.MathAdvanced - Tests
-    runs-on: [self-hosted, Windows, SURFACE-BOOK-3]
+    # Runners mutualisés : premier runner Windows libre portant l'étiquette commune `jbopale-pool`.
+    runs-on: [self-hosted, Windows, jbopale-pool]
     defaults:
       run:
         shell: pwsh
