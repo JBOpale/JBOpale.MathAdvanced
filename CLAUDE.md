@@ -6,10 +6,21 @@ Ce fichier contient des règles générales pour ce dépôt, à respecter par to
 
 Par défaut, pour tout workflow GitHub Actions ajouté ou modifié dans ce dépôt :
 
-- **Jobs Windows** : doivent s'exécuter sur le runner self-hosted local `SURFACE-BOOK-3`.
+- **Jobs Windows** : doivent s'exécuter sur les runners self-hosted mutualisés de l'organisation, via l'étiquette commune `jbopale-pool` (le job part sur le premier runner Windows libre, quelle que soit la machine). Ne plus viser une machine précise, ni passer par une variable (`vars.RUNNER_LABEL`…).
+  ```yaml
+  runs-on: [self-hosted, Windows, jbopale-pool]
+  ```
+
+- **Jobs Linux** : même principe, `runs-on: [self-hosted, Linux, jbopale-pool]`.
+
+- **Exception — jobs qui publient, signent ou déploient** (nuget.org, signature de code, release, déploiement, accès à la production avec des secrets) : ils restent sur **une machine fixe**, sans mutualisation ni variable. Dans ce dépôt : le job `publish` de `publish.yml`.
   ```yaml
   runs-on: [self-hosted, Windows, SURFACE-BOOK-3]
   ```
+
+- **Jamais de runner hébergé** `windows-*` / `ubuntu-*` pour exécuter du travail. Seule exception, à ne pas modifier : le garde-fou de `pr-tests.yml`, qui envoie les PR venant d'un fork sur `ubuntu-latest` où la première étape échoue volontairement (dépôt public : le code d'un fork ne doit jamais s'exécuter sur un runner self-hosted).
+
+- Un job mutualisé ne doit dépendre d'aucune particularité d'une machine : pas de chemin en dur, pas d'outil supposé préinstallé hors de ce que le workflow installe lui-même (`actions/setup-dotnet`…), pas de donnée ni de cache local.
 
 - **Jobs macOS** : doivent être déclenchés **uniquement manuellement** (`workflow_dispatch`), jamais automatiquement sur `push`, `pull_request`, ou un autre événement, afin de limiter la consommation de minutes GitHub Actions (macOS coûte ~10x plus cher en minutes facturées que Linux).
   ```yaml

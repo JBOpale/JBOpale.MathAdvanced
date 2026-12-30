@@ -15,7 +15,8 @@ jobs:
     name: JBOpale.MathAdvanced - Tests PR
     # Dépôt public : le runner self-hosted ne doit jamais exécuter le code d'une PR venant d'un fork.
     # Les PR de fork partent sur ubuntu-latest, où la première étape échoue volontairement.
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON('["self-hosted","Windows","SURFACE-BOOK-3"]') }}
+    # PR internes : runners mutualisés (étiquette commune `jbopale-pool`), premier runner Windows libre.
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON('["self-hosted","Windows","jbopale-pool"]') }}
     defaults:
       run:
         shell: pwsh

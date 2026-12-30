@@ -9,7 +9,8 @@ jobs:
   # La publication est bloquée tant que tous les tests ne passent pas, sur net461 et net10.0.
   test:
     name: JBOpale.MathAdvanced - Tests avant publication
-    runs-on: [self-hosted, Windows, SURFACE-BOOK-3]
+    # Job de tests seul (aucun secret, aucune publication) : runners mutualisés.
+    runs-on: [self-hosted, Windows, jbopale-pool]
     defaults:
       run:
         shell: pwsh
@@ -29,6 +30,7 @@ jobs:
   publish:
     name: JBOpale.MathAdvanced - Publication NuGet
     needs: test
+    # Job de publication (nuget.org) : reste sur UNE machine fixe, jamais sur les runners mutualisés.
     runs-on: [self-hosted, Windows, SURFACE-BOOK-3]
     # Trusted Publishing : id-token: write permet l'échange OIDC contre une clé NuGet temporaire.
     # Aucun secret NUGET_API_KEY n'est utilisé.
